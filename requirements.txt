@@ -10,8 +10,10 @@ fastmcp
 mcp
 langfuse
 
+# LangChain/LangGraph for agent_langgraph.py
 langchain
 langgraph
 langchain-openai
+langchain-mcp-adapters
 
 python-dotenv
