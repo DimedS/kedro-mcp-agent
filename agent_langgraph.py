@@ -1,16 +1,4 @@
-"""
-LangGraph-based MCP Agent - Modern implementation using langchain-mcp-adapters.
-
-Key improvements over agent.py:
-- Automatic state management (conversation history)
-- Graph-based workflow (easier to extend)
-- Native MCP integration via langchain-mcp-adapters
-- Better error handling
-- Native LangSmith/LangFuse integration
-- Streaming support
-
-Requires:
-    pip install langchain-mcp-adapters langchain-openai langgraph
+"""LangGraph-based MCP Agent.
 """
 
 import asyncio
@@ -39,7 +27,7 @@ class AgentState(TypedDict):
     
 
 class LangGraphMCPAgent:
-    """MCP Agent powered by LangGraph."""
+    """MCP Agent powered by LangGraph (no Langfuse)."""
     
     def __init__(self, server_script="mcp_server.py", model="gpt-4o-mini"):
         self.server_script = server_script
@@ -49,7 +37,7 @@ class LangGraphMCPAgent:
         self.mcp_tools = []
         self.agent = None
         
-        # Initialize LLM
+        # Initialize LLM (no Langfuse callbacks)
         self.llm = ChatOpenAI(
             model=self.model,
             temperature=0,
@@ -75,7 +63,7 @@ class LangGraphMCPAgent:
         
         await self.session.initialize()
         
-        # Load MCP tools using the adapter - this does all the conversion!
+        # Load MCP tools using the adapter
         self.mcp_tools = await load_mcp_tools(self.session)
         
         print(f"Connected. Loaded {len(self.mcp_tools)} MCP tools:")
@@ -139,7 +127,7 @@ class LangGraphMCPAgent:
                 traceback.print_exc()
     
     async def stream_query(self, query: str):
-        """Stream a response from the agent (for real-time output)."""
+        """Stream a response from the agent (no Langfuse)."""
         if self.agent is None:
             raise RuntimeError("Agent not connected. Call connect() first.")
         
@@ -154,7 +142,7 @@ class LangGraphMCPAgent:
                     if hasattr(message, "content") and message.content:
                         print(message.content, end="", flush=True)
         
-        print()  # New line after streaming
+    print()  # New line after streaming
     
     async def close(self):
         """Clean up resources."""
@@ -171,4 +159,3 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
-
