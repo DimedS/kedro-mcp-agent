@@ -10,18 +10,66 @@ Below we focus only on the MCP/MCP-agent pieces: `mcp_server.py`, `agent.py`, an
 
 ---
 
+## Using with VS Code Agent Mode (recommended)
+
+The main way to use this project is to run the MCP server and connect it to VS Code's agent mode. The server wraps your Kedro project so that the agent inside VS Code can discover and execute pipelines as tools — all running in your preferred environment.
+
+### 1. Start the MCP server
+
+```bash
+python mcp_server.py --transport streamable-http
+```
+
+This starts the server at `http://localhost:8001/mcp`.
+
+### 2. Connect VS Code
+
+1. Open VS Code.
+2. Press **⇧⌘P** (macOS) / **Ctrl+Shift+P** (Windows/Linux) to open the Command Palette.
+3. Choose **MCP: Open User Configuration**.
+4. Add the following configuration:
+
+```json
+{
+  "servers": {
+    "kedro": {
+      "url": "http://localhost:8001/mcp"
+    }
+  }
+}
+```
+
+5. Switch to **Agent Mode** in the Copilot chat panel.
+
+VS Code will connect to the running server and expose the Kedro tools (`list_pipelines`, `get_pipeline_info`, `run_pipeline`, `list_datasets`) to the agent. You can then ask the agent to inspect pipelines, run them, list datasets, etc. — it will call the MCP tools under the hood.
+
+---
+
 ## `mcp_server.py` – MCP server over a Kedro project
 
-`mcp_server.py` turns the Kedro project into a Model Context Protocol (MCP) server using FastMCP:
+`mcp_server.py` turns the Kedro project into a Model Context Protocol (MCP) server using the `FastMCP` class from the `mcp` package:
 
-- Bootstraps the Kedro project in the current directory using `bootstrap_project`.
-- Uses Kedro’s pipeline registry (`kedro.framework.project.pipelines`) to discover available pipelines.
-- Exposes Kedro operations as MCP tools, for example:
-	- `list_pipelines` – returns names and descriptions for all registered pipelines (descriptions are taken from each pipeline module’s `create_pipeline` docstring when available).
-	- `run_pipeline` – runs a selected pipeline inside a `KedroSession`.
-- Communicates over stdio, so it can be launched by any MCP-compatible client (including the agents in this repo).
+- Uses a **factory pattern** (`create_mcp_server`) that bootstraps the Kedro project and returns a configured `FastMCP` instance.
+- Includes a **shared execution core** (`_execute_pipeline`) that returns structured results (`run_id`, `status`, `duration_ms`) with optional error details and debug tracebacks.
+- Exposes four MCP tools:
+	- `list_pipelines` – returns a JSON array of registered pipeline names.
+	- `get_pipeline_info` – returns detailed node-level information (inputs, outputs, tags) for a given pipeline.
+	- `run_pipeline` – executes a pipeline with full parameter support (tags, node selection, from/to nodes, runner choice, namespaces, `only_missing_outputs`, etc.).
+	- `list_datasets` – lists all datasets in the Kedro data catalog.
+- Supports **multiple transports** configurable via CLI flags:
+	- `stdio` (default) – for subprocess-based usage by MCP clients.
+	- `sse` – Server-Sent Events over HTTP.
+	- `streamable-http` – streaming HTTP transport.
+- **Debug mode** (`--debug` or `KEDRO_SERVER_DEBUG=1`) includes stack traces in error responses.
 
-You typically don’t run `mcp_server.py` by hand; instead, the agents start it using `StdioServerParameters` and `stdio_client` from the MCP Python SDK.
+The agents start the server as a subprocess over stdio by default. You can also run it standalone:
+
+```bash
+python mcp_server.py                                    # stdio (default)
+python mcp_server.py --transport sse                     # SSE on 127.0.0.1:8001
+python mcp_server.py --transport streamable-http --port 9000
+python mcp_server.py --debug                             # include tracebacks
+```
 
 ---
 
